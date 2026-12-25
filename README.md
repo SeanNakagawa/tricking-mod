@@ -33,7 +33,9 @@ All of these are under Tricking in the controls menu.
 - Kicks: sprint and press R with no flip. Hold R to keep twisting. Left click throws a left hook, right click
   a right round, and you can throw several in one jump. On the blue beat timer, B or G swings out of the landing.
 - The mouse only moves the camera during a trick, and clicks don't break or place blocks.
-- On the blue beat timer: B swings through, G goes into a gainer switch.
+- Landing in complete (any twist, a kick or a back flip) gives you a blue beat timer: B swings through, G goes into a gainer switch.
+- A gainer with no twist, or a trick that ends on a swipe, can't swing. The beat timer is green: V goes into a round off and the
+  combo carries on. Swipe first and then twist, and it's a snapu, which lands in complete.
 - W in the air: open up.
 - Trampoline: hold B to stay tucked and keep flipping, let go as your feet come under you.
 - J: first person spin on/off. K: slow motion on/off (your own worlds only).
@@ -42,7 +44,7 @@ All of these are under Tricking in the controls menu.
 
 Three or more linked tricks get a rundown when the line ends, landed or not.
 
-- Flip 100, off one leg 120, gainer switch 150. Each extra flip +350. 1, 2, 3 or 4 twists +120, 360, 720, 1,200. Each shape +60.
+- Flip 100, off one leg 120, gainer switch 150. Each extra flip +350. 1, 2, 3 or 4 twists +120, 360, 720, 1,200. Each shape +60. A round off inside a combo 60.
 - Kicks: tornado 80, cheat 720 150, cheat 900 260, each extra kick +120. Just twisting: 20 per half turn.
 - Each trick after the first adds 10% to the total, up to double. Repeats and sloppy landings are half, crashes a quarter.
 - Ranks: X, Mid 400, Epic 900, Legendary 1,800, Mythic 3,400, Shosei 6,500. Tricks worth 550 or more are elite.

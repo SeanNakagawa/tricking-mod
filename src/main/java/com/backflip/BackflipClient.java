@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
@@ -67,7 +68,7 @@ public class BackflipClient implements ClientModInitializer {
 		}
 	}
 
-	private static final int FLIP = 1, LINK = 2; // which button answered a skill check
+	private static final int FLIP = 1, LINK = 2, ROUND = 3; // which button answered a skill check
 	// How fast the world runs at the moments that matter.
 	private static final float SLOW_TAKEOFF = 0.4F, SLOW_SHAPE = 0.4F, SLOW_SWING = 0.4F;
 	private static final int SHAPE_WINDOW = 10; // most ticks the shape slow motion can last
@@ -147,6 +148,8 @@ public class BackflipClient implements ClientModInitializer {
 	private int swingAnswer, swingQuality;
 	private KeyMapping flipKey; // hold to keep flipping on a drop
 	private int downTicks; // how long it takes to get back up
+	private float swipeTwist; // how far you had twisted when the swipe started, -1 = no swipe
+	private float pivot; // degrees left to turn on the way into a linked round off
 	private boolean turned; // the setup left you facing backward
 	private boolean backOut, forwardWasDown;
 
@@ -258,6 +261,9 @@ public class BackflipClient implements ClientModInitializer {
 				player.sendOverlayMessage(Component.literal("First person spin " + (spinView ? "on" : "off")));
 			}
 			while (roundoffKey.consumeClick()) {
+				if (answerCheck(player, ROUND)) {
+					continue;
+				}
 				if (!busy) {
 					busy = startSetup(player, Setup.ROUNDOFF);
 				}
@@ -345,6 +351,15 @@ public class BackflipClient implements ClientModInitializer {
 		ticks++;
 		switch (state) {
 			case ROUNDOFF -> {
+				if (pivot != 0) {
+					float step = Math.max(-45, Math.min(45, pivot));
+					pivot = Math.abs(pivot - step) < 0.01F ? 0 : pivot - step;
+					float yaw = player.getYRot() + step;
+					player.setYRot(yaw);
+					player.yBodyRot = yaw;
+					player.yHeadRot = yaw;
+					TrickLook.playerTurning(step);
+				}
 				TrickAnimation animation = animation(player);
 				if (setup.clip != null && animation != null) {
 					animation.stepClip();
@@ -431,7 +446,7 @@ public class BackflipClient implements ClientModInitializer {
 	// B or G at a skill check. Only your first press counts. False if there was nothing to answer.
 	private boolean answerCheck(LocalPlayer player, int button) {
 		if (state == State.ROUNDOFF) {
-			if (verdict == 0) {
+			if (verdict == 0 && button != ROUND) {
 				pressedAt = ticks + 0.5F;
 				int off = Math.abs(ticks - zoneTick);
 				verdict = off > 2 || ticks < zoneTick - setup.early ? -1 : 3 - off;
@@ -440,6 +455,9 @@ public class BackflipClient implements ClientModInitializer {
 			return true;
 		}
 		if ((state == State.AIR || state == State.KICK) && swingClock >= 0) {
+			if (!fits(player, button)) {
+				return true;
+			}
 			// Locks in now, fires the moment you touch down.
 			if (swingPress == 0) {
 				pressedAt = swingClock + 0.5F;
@@ -456,6 +474,9 @@ public class BackflipClient implements ClientModInitializer {
 			return true;
 		}
 		if (state == State.SWING) {
+			if (!fits(player, button)) {
+				return true;
+			}
 			// A couple of ticks of grace for pressing just after touchdown.
 			swingAnswer = button;
 			swingQuality = 1;
@@ -465,8 +486,30 @@ public class BackflipClient implements ClientModInitializer {
 		return false;
 	}
 
+	// Did you land in complete? You can only swing from there. A gainer with no twist doesn't get
+	// there, and neither does finishing on a swipe. A twist after the swipe (a snapu) does.
+	private boolean complete() {
+		if (swipeTwist >= 0) {
+			return Math.round((twist - swipeTwist) / 360) >= 1;
+		}
+		return !gainer || Math.round(twist / 360) >= 1;
+	}
+
+	// B and G swing out of a complete landing. V rounds off out of the others.
+	private boolean fits(LocalPlayer player, int button) {
+		if ((button != ROUND) == complete()) {
+			return true;
+		}
+		if (button != ROUND && swingPress == 0) {
+			player.sendOverlayMessage(Component.literal("Can't swing out of that, round off instead"));
+		}
+		return false;
+	}
+
 	private void swingThrough(LocalPlayer player) {
-		if (swingAnswer == LINK) {
+		if (swingAnswer == ROUND) {
+			roundOffOut(player);
+		} else if (swingAnswer == LINK) {
 			turned = false; // the landing already turned you
 			startLink(player, Setup.SWITCH, swingQuality);
 		} else {
@@ -490,12 +533,40 @@ public class BackflipClient implements ClientModInitializer {
 			animation.play(next.clip, 0);
 		}
 		newCombo();
+		pivot = 0;
 		turned = true;
 		float yaw = (float) Math.toRadians(player.getYRot());
 		direction = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 		push(player, 0.35, next == Setup.ROUNDOFF ? 0.3 : next == Setup.RAIZ ? 0.2 : 0);
 		beginSetup(player, next);
 		return true;
+	}
+
+	// Straight into a round off from a landing. The combo carries on.
+	private void roundOffOut(LocalPlayer player) {
+		swingClock = -1;
+		endAnimation(player);
+		if (!play(player, ROUNDOFF)) {
+			start(State.IDLE);
+			return;
+		}
+		TrickCamera.play(TrickCamera.ROUNDOFF);
+		if (direction.x == 0 && direction.z == 0) {
+			float yaw = (float) Math.toRadians(player.getYRot());
+			direction = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+		}
+		// If you landed facing away from where you're going, turn into it. Half turns go left.
+		float ahead = (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
+		pivot = Mth.wrapDegrees(ahead - player.getYRot());
+		if (pivot > 170) {
+			pivot -= 360;
+		}
+		turned = true;
+		combo += " > Round off";
+		recap.add("Round off", 60, ComboRecap.Landing.CLEAN);
+		push(player, 0.35, 0.3);
+		beginSetup(player, Setup.ROUNDOFF);
+		chime(player, swingQuality >= 2 ? 1.6F : 1.2F);
 	}
 
 	// A back handspring or gainer switch: more height for the flip after it.
@@ -657,6 +728,7 @@ public class BackflipClient implements ClientModInitializer {
 		releases = wrapTicks = 0;
 		wasTucked = true;
 		shape = nextShape = null;
+		swipeTwist = -1;
 		shapes.clear();
 		shapeTicks = slowTicks = 0;
 		shapeWasDown = shapeDown(Minecraft.getInstance()); // a key you were already holding doesn't count
@@ -873,8 +945,8 @@ public class BackflipClient implements ClientModInitializer {
 				armLift = -70;
 				rightLeg = -10;
 				leftLeg = 50;
-			} else if (twisting || flips > 1 && !open) {
-				target = flips > 1 ? tuck(twisting) : wrap(-40, 20);
+			} else if (twisting || flips > 1 && !open || flips == 1 && twist > 180) {
+				target = flips > 1 ? tuck(twisting) : crossed();
 			} else {
 				armLift = -90;
 				armSpread = open ? 85 : 35;
@@ -887,7 +959,7 @@ public class BackflipClient implements ClientModInitializer {
 			armLift = -80; // reach for the landing
 			rightLeg = leftLeg = -25;
 		} else if (twisting) {
-			target = flips > 1 ? tuck(true) : wrap(0, 0);
+			target = flips > 1 ? tuck(true) : crossed();
 		} else if (open) {
 			armLift = -20;
 			armSpread = 85;
@@ -924,6 +996,14 @@ public class BackflipClient implements ClientModInitializer {
 		pose[TrickAnimation.LEFT_ARM_TURN] = 60;
 		pose[TrickAnimation.LEFT_ELBOW] = 92;
 		pose[TrickAnimation.HIPS] = 14;
+		return pose;
+	}
+
+	// Wrapped with the legs squeezed together, left ankle over the right.
+	private static float[] crossed() {
+		float[] pose = wrap(5, -14);
+		pose[TrickAnimation.RIGHT_LEG + 2] = -4;
+		pose[TrickAnimation.LEFT_LEG + 2] = 12;
 		return pose;
 	}
 
@@ -1207,10 +1287,15 @@ public class BackflipClient implements ClientModInitializer {
 				shape = nextShape;
 				shapeTicks = 0;
 				shapes.add(shape);
+				if (shape == Shape.SWIPE) {
+					swipeTwist = twist;
+				}
 			}
 			nextShape = null;
 		}
-		if (shape != null && (++shapeTicks > 8 && !down[shape.ordinal()] || !open)) {
+		// Holding R brings a swipe back in, to twist out of it.
+		boolean pullIn = shape == Shape.SWIPE && shapeTicks > 5 && twistKey.isDown();
+		if (shape != null && (++shapeTicks > 8 && !down[shape.ordinal()] || pullIn || !open)) {
 			shape = null;
 		}
 	}
@@ -1307,7 +1392,7 @@ public class BackflipClient implements ClientModInitializer {
 		if (shape != null) {
 			pose = shapePose();
 		} else if (tucked) {
-			pose = twisting && flip < 300 ? wrap(0, 0) : tuck(twisting);
+			pose = twisting && flip < 300 ? crossed() : tuck(twisting);
 		} else if (flip < 20) {
 			pose = pose(-160, 0, 0, 0);
 		} else if (good) {
@@ -1592,6 +1677,16 @@ public class BackflipClient implements ClientModInitializer {
 
 	// Names the trick from what you actually did.
 	private String trickName(int twists) {
+		if (swipeTwist >= 0 && shapes.size() == 1 && flips == 1 && !front) {
+			int after = Math.round((twist - swipeTwist) / 360);
+			int before = twists - after;
+			if (after >= 1 && before >= 0) {
+				// Swiped first, then twisted out of it
+				String name = before > 0 ? baseName(before) + " snapu" : gainer ? "Snapu" : "Swipe twist";
+				String extra = gainer || before > 0 ? " twist" : "";
+				return after == 1 ? name : after == 2 && !extra.isEmpty() ? name + extra : name + " x" + after;
+			}
+		}
 		String name = baseName(twists);
 		if (shapes.isEmpty()) {
 			return name;
@@ -1677,7 +1772,7 @@ public class BackflipClient implements ClientModInitializer {
 	}
 
 	// The skill check: ten lights count you in, and you press on the gold ones.
-	// Green for setups, blue for swinging through.
+	// Green for setups and round offs, blue for swinging through.
 	private static final int LIGHTS = 10, GOLD = 6; // the first of the two gold lights
 
 	private void drawBeat(GuiGraphicsExtractor graphics, float partial) {
@@ -1691,7 +1786,8 @@ public class BackflipClient implements ClientModInitializer {
 		float now = result != 0 ? pressedAt : check ? ticks + partial : swingClock + (state == State.SWING ? ticks : 0) + partial;
 		float beat = check ? (now - zoneTick + 1) / 2 + GOLD : now - SWING_LAND + 1 + GOLD;
 		int current = (int) Math.floor(beat);
-		int accent = check ? 0xFF5CFF8A : 0xFF4CC8FF;
+		boolean green = check || !complete(); // blue to swing, green for a round off
+		int accent = green ? 0xFF5CFF8A : 0xFF4CC8FF;
 		int width = check ? 0 : swingWidth(); // how many lights before touchdown still count
 
 		int middle = graphics.guiWidth() / 2;
@@ -1709,7 +1805,7 @@ public class BackflipClient implements ClientModInitializer {
 			} else if (gold) {
 				color = lit ? 0xFFFFF3B0 : 0xFFFFD84A;
 			} else if (okay) {
-				color = lit ? 0xFF9BF0FF : 0xFF2D7FC4;
+				color = green ? lit ? 0xFFB9FFCB : 0xFF2F9E58 : lit ? 0xFF9BF0FF : 0xFF2D7FC4;
 			} else {
 				color = lit ? 0xFFAAB4C4 : 0xFF3A4354;
 			}

@@ -11,6 +11,7 @@ public final class TrickLook {
 	public static boolean active; // set each tick by BackflipClient
 	private static float yaw, lastYaw;
 	private static float pitch;
+	private static float turning; // the player is turning this far over the coming tick
 
 	private TrickLook() {
 	}
@@ -30,9 +31,18 @@ public final class TrickLook {
 		}
 	}
 
+	/** Like playerTurned, but for a turn that is spread smoothly over the coming tick. */
+	public static void playerTurning(float degrees) {
+		if (!Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+			turning -= degrees;
+		}
+	}
+
 	public static void tick(LocalPlayer player, boolean tricking) {
 		active = tricking;
 		lastYaw = yaw;
+		yaw += turning;
+		turning = 0;
 		if (tricking) {
 			return;
 		}
@@ -50,7 +60,7 @@ public final class TrickLook {
 
 	public static void reset() {
 		active = false;
-		yaw = lastYaw = pitch = 0;
+		yaw = lastYaw = pitch = turning = 0;
 	}
 
 	public static float yaw(float partial) {
