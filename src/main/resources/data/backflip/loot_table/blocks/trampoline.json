@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "backflip:trampoline",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "backflip:trampoline",
+            "state": {
+              "x": "2",
+              "z": "2"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

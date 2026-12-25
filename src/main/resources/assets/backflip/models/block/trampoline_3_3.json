@@ -1,0 +1,52 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "backflip:block/trampoline_pad",
+    "top": "backflip:block/trampoline_3_3",
+    "rim": "backflip:block/trampoline_rim",
+    "pad": "backflip:block/trampoline_pad",
+    "frame": "backflip:block/trampoline_frame",
+    "under": "backflip:block/trampoline_under"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        14.5,
+        0
+      ],
+      "to": [
+        16,
+        15.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#under"
+        },
+        "south": {
+          "texture": "#under"
+        },
+        "east": {
+          "texture": "#under"
+        },
+        "west": {
+          "texture": "#under"
+        },
+        "up": {
+          "texture": "#top",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#under"
+        }
+      }
+    }
+  ]
+}

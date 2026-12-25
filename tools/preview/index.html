@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tricking shapes preview</title>
+<meta name="claude:search" content="Interactive 3D preview of moves for a Minecraft tricking mod. Hold a button to spin and click to throw round and hook kicks, or look through five in-air shapes, three setups and a trampoline flop. Play, slow down, orbit a blocky player, step frame by frame and change angles with sliders. Blue spring floor look. Also an animation viewer or move prototype.">
+<style>
+/* spring-floor blue leads, trampoline white supports, red marks the kicking leg and the action */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a3a);--ink:light-dark(#0c1c40,#f1f5ff);--soft:light-dark(#46567c,#b3c1e6);--line:light-dark(#c3cde4,#33487f);--stage:light-dark(#2563c9,#16367c);--floor:light-dark(#174a9f,#0e2558);--red:light-dark(#d0202b,#ff5a62);--fill:light-dark(#0c1c40,#f1f5ff);--on:light-dark(#fff,#0b1a3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:16px}
+button{font:600 16px/1 Barlow,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--line);background:none;color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--fill);color:var(--on);border-color:var(--fill)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--red)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@500;600&display=swap">
+</head><body>
+<style>
+header{padding-block:16px}#tabs{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:12px}#tabs span{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
+#tabs button{padding:0 12px}
+h1{font-size:32px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+</style>
+<header class="wrap"><h1>Tricking shapes preview</h1>
+<div id="tabs" role="tablist"><div><span>New: kicks</span><div class="row"><button role="tab" data-tab="kicks">Round and hook</button></div></div><div><span>In the air</span><div class="row"><button role="tab" data-tab="dleg">D-leg</button><button role="tab" data-tab="swipe">Swipe</button><button role="tab" data-tab="xout">X-out</button><button role="tab" data-tab="cobra">Cobra</button><button role="tab" data-tab="shuriken">Shuriken</button></div></div><div><span>Setups</span><div class="row"><button role="tab" data-tab="scoot">Scoot</button><button role="tab" data-tab="bhs">Back handspring</button><button role="tab" data-tab="gswitch">Gainer switch</button></div></div><div><span>Trampoline</span><div class="row"><button role="tab" data-tab="tramp">Flop</button></div></div></div></header>
+<style>
+#stage{position:relative;background:var(--stage);height:clamp(320px,56vh,560px);touch-action:pan-y;cursor:grab;overflow:hidden}
+#stage canvas{display:block;width:100%;height:100%}
+#say{position:absolute;left:max(16px,calc(50vw - 604px));top:16px;color:#fff;font:700 28px/1.1 "Barlow Semi Condensed",sans-serif;pointer-events:none}
+#say small{display:block;font:500 16px/1.4 Barlow,sans-serif;margin-top:4px}
+#hint{position:absolute;right:16px;bottom:12px;color:#fff;font-size:14px;pointer-events:none}
+#views{position:absolute;right:16px;top:16px}#views button{color:#fff;border-color:#ffffff80;background:#0c1c4055}
+</style>
+<div id="stage"><div id="say" aria-live="off">Loading the player…</div><div class="row" id="views"><button data-v="0">Side</button><button data-v="1">Front</button><button data-v="2">Back</button><button data-v="3">Top</button></div><div id="hint">Drag to look around. Right leg is red.</div></div>
+<style>
+#transport{display:grid;grid-template-columns:auto 1fr auto;gap:8px 16px;align-items:center;padding-block:12px}
+@media(max-width:620px){#transport{grid-template-columns:auto 1fr}#transport #speeds{grid-column:1/-1}}
+#strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding-bottom:24px}
+#strip button{padding:0;border:0;border-radius:4px;overflow:hidden;background:var(--stage);aspect-ratio:1;min-height:0}
+#strip canvas{width:100%;display:block}
+@media(max-width:620px){#strip{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<div class="wrap" id="transport"><button id="play">Pause</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position in the trick"><div class="row" id="speeds"><button data-s="1">Full speed</button><button data-s=".4">Slow</button><button data-s=".15">Super slow</button></div></div>
+<div class="wrap" id="strip" aria-label="Trick frame by frame"></div>
+<style>
+#panels{display:grid;grid-template-columns:3fr 2fr;gap:24px 48px;padding-block:24px 48px;border-top:2px solid var(--line)}
+@media(max-width:760px){#panels{grid-template-columns:1fr}}
+h2{font-size:24px;margin-bottom:12px}
+#sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 24px}
+label b{float:right;font-weight:600}label{display:block}
+.opt{margin-bottom:16px}.opt p{margin:0 0 6px}
+ul{margin:0;padding-left:20px}li{margin-bottom:8px}
+#hold{width:100%;min-height:88px;background:var(--red);color:light-dark(#fff,#0b1a3a);border:0;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;margin-bottom:16px}
+#spin{width:100%;min-height:76px;background:var(--red);color:light-dark(#fff,#0b1a3a);border:0;font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none;margin-bottom:8px}.half{flex:1 1 150px;min-height:56px;touch-action:manipulation}#spin.on{outline:4px solid var(--ink)}
+#hold.on{outline:4px solid var(--ink)}
+#copied{color:var(--soft)}
+#bars div{display:grid;grid-template-columns:minmax(0,11em) 1fr;gap:12px;align-items:center;margin-bottom:8px}#bars i{display:block;font-style:normal;font-weight:600;background:var(--fill);color:var(--on);padding:6px 10px;border-radius:4px;white-space:nowrap}#bars .up i{background:var(--red)}
+#src{color:var(--soft);font-size:15px}#src a{color:inherit}
+</style>
+<main class="wrap" id="panels">
+<section><h2 id="adjTitle">Adjust it</h2>
+<div id="tryit" hidden><button id="hold">Hold to flip (or hold the B key)</button><div class="row" style="margin-bottom:16px"><button data-demo="early">Show: let go early</button><button data-demo="good">Show: timed right</button><button data-demo="late">Show: held too long</button></div></div>
+<div id="kickTry" hidden><button id="spin" class="big">Hold to twist (or hold R)</button><div class="row" style="margin-bottom:12px"><button data-kick="L" class="half">Left click: hook</button><button data-kick="R" class="half">Right click: round</button></div>
+<p style="margin:0 0 6px">Or watch one</p><div class="row" style="margin-bottom:16px" id="kdemos"></div></div>
+<div class="opt" id="baseOpt"><p>Show it as</p><div class="row" id="bases"><button data-b="still">Shape on its own</button><button data-b="full">Full</button><button data-b="cork">Cork</button><button data-b="layout">Back flip, no twist</button></div></div>
+<div class="opt" id="kneeOpt"><p>Knees</p><div class="row" id="knees"><button data-k="1">Real knee bend</button><button data-k="0">Rigid legs, like normal Minecraft</button></div></div>
+<div id="sliders"></div>
+<div id="power" hidden><h2 style="margin-top:24px">What the bonus buys you</h2><div id="bars"></div></div>
+<div class="row" style="margin-top:20px"><button id="copy">Copy my settings</button><button id="reset">Reset</button><span id="copied" role="status"></span></div></section>
+<section><h2>What to check</h2><ul id="checks"></ul><p id="src"></p></section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),R=Math.PI/180,all=s=>[...document.querySelectorAll(s)];
+const DEF={kicks:{air:62,speed:38,round:105,cross:40,hook:88,behind:75,lean:14},xout:{legs:60,arms:130,when:42,hold:30},cobra:{back:50,knee:95,arch:30,when:42,hold:32},shuriken:{lift:92,pull:28,back:12,knee:85,when:42,hold:32},scoot:{hips:25,up:34,lunge:62},bhs:{arch:28,hop:9,dist:100,good:10,perfect:35},gswitch:{land:45,eagle:62,arms:58,swing:88,hop:12,travel:100},dleg:{lift:90,arms:35,spread:20,when:42,hold:30},swipe:{lift:95,across:45,back:15,knee:80,arms:50,when:42,hold:32},tramp:{height:12,forgive:35,eject:100}};
+const SL={
+kicks:[["air","Jump height",30,110,"%"],["speed","Twist speed",25,60,"° a tick"],["round","Round kick height",70,135,"°"],["cross","Round kick across",0,70,"°"],["hook","Hook kick height",60,120,"°"],["behind","Hook reaches behind",30,110,"°"],["lean","Body lean",0,40,"°"]],
+xout:[["legs","Leg split",30,90,"° each side"],["arms","Arms out",80,160,"°"],["when","When it starts",20,60,"% of the air time"],["hold","How long it's held",10,50,"%"]],
+cobra:[["back","Legs reach back",10,80,"°"],["knee","Knee bend",0,130,"°"],["arch","Back arch",0,45,"°"],["when","When it starts",20,60,"% of the air time"],["hold","How long it's held",10,50,"%"]],
+shuriken:[["lift","Left leg height",50,130,"°"],["pull","Pull to the side",0,70,"°"],["knee","Right knee bend",0,120,"°"],["back","Right leg behind you",-30,60,"°"],["when","When it starts",20,60,"% of the air time"],["hold","How long it lasts",15,50,"%"]],
+scoot:[["hips","How high the hips lift",0,100,"%"],["up","How high the top leg swings",15,85,"°"],["lunge","How deep the lunge gets",40,80,"°"]],
+bhs:[["arch","Back arch",0,45,"°"],["hop","Jump off the hands",0,20," pixels"],["dist","How far it travels",50,160,"%"],["good","Bonus for okay timing",0,30,"% height"],["perfect","Bonus for perfect timing",5,60,"% height"]],
+gswitch:[["land","Lean on landing",10,90,"° from upright"],["eagle","Right leg behind you on landing",20,90,"°"],["arms","Arms behind you",10,90,"°"],["swing","Right leg swing height",60,125,"°"],["hop","Height off the floor",1,16," pixels"],["travel","How far it travels",40,180,"%"]],
+dleg:[["lift","Leg height",40,130,"°"],["arms","Arms forward",0,120,"°"],["spread","Arms out to the side",0,80,"°"],["when","When it starts",20,60,"% of the air time"],["hold","How long it's held",10,50,"%"]],
+swipe:[["lift","Kick height",50,130,"°"],["across","How far it crosses",0,80,"°"],["knee","Left knee bend",0,120,"°"],["back","Left leg behind you",-30,60,"°"],["arms","Arms forward",0,120,"°"],["when","When it starts",20,60,"% of the air time"],["hold","How long it lasts",15,50,"%"]],
+tramp:[["height","Drop height",4,30," blocks"],["forgive","Landing forgiveness",15,60,"° either way"],["eject","Throw strength",40,200,"%"]]};
+const CHECK={
+kicks:["Takeoff: right foot plants, left leg swings back and around. Is that swing big enough?","Round: knee comes up first, then the top of the foot whips toward your left shoulder. High enough?","Hook: straight left leg, heel leads, out to the side and behind. Far enough back?","What should the game call each one? My guess: an early round is a tornado kick, a hook is a cheat 720, and a later round is a cheat 900.","Should you land on one foot, so you can swing out of a kick?"],
+xout:["Should the legs go fully flat, like a side split, or stay in an X?","Do the arms match the leg angle the way you want?"],
+cobra:["Is the C shape deep enough?","Knees together the whole time, or slightly apart?"],
+shuriken:["Is the pull to the side about right, or too much like a crescent kick?","Should it drop toward the floor as it finishes?"],
+scoot:["Do the hips come up early enough now?","The yellow circle is the path of your hips around the planted hand. Is it round enough?","You start and land on the white line, turned exactly 180. Right?"],
+bhs:["Is it long and low enough?","Do the hands land early enough now, and is there enough pop off them?","You suggested 5% and 20%. After a perfect round off, 5% adds no air time in this gravity, so I set 10% and 35%. Slide them back to compare."],
+gswitch:["The right leg now starts folding back at fully upside down. Early enough?","You now land 45° from upright. Is the chest high enough?","Does it hold the eagle long enough to read?","Is it low enough?","It loops here, since it lands ready to go again."],
+dleg:["Are the legs high enough, or should they go above 90°?","Should the arms reach toward the legs or stay wide?","Does it start at the right point in the twist?"],
+swipe:["Does the kick cross far enough, and at the right height?","Real knee or rigid leg? Minecraft legs have no knees, so the real bend takes extra work.","Should the hips turn into the kick more?"],
+tramp:["Is letting go at the right moment fair, or too strict?","Does the throw feel right from 5 blocks and from 30?","Pressing again after letting go only gives you half the spin, so mashing doesn't save you. Keep that?"]};
+const NAME={kicks:"Kicks",dleg:"D-leg",swipe:"Swipe",xout:"X-out",cobra:"Cobra",shuriken:"Shuriken",scoot:"Scoot",bhs:"Back handspring",gswitch:"Gainer switch",tramp:"Trampoline flop"};
+const SRC={kicks:[["Loopkicks","https://www.loopkickstricking.com/tricktionary/variations"]],scoot:[["the scoot video you sent","https://www.youtube.com/shorts/smzM26Ikopc"]],bhs:[["a motion capture study","https://es.scribd.com/document/47642886/Kinematic-Analysis-of-the-Centre-of-Mass-in-the-Back-Handspring-A-case-study"]],gswitch:[["the gainer switch video you sent","https://www.youtube.com/watch?v=hkoN69sBANc"],["TrickerMag","https://trickermag.wordpress.com/2012/10/19/gainer-switch/"]],shuriken:[["Loopkicks","https://www.loopkickstricking.com/tricktionary/variations"]]};
+const KNEES=["kicks","swipe","cobra","shuriken","scoot","bhs","gswitch"],SETUP=["scoot","bhs","gswitch"];
+let S={tab:"kicks",base:"still",knee:1,speed:.4,play:!matchMedia("(prefers-reduced-motion:reduce)").matches,v:JSON.parse(JSON.stringify(DEF))};
+const WRAP=o=>({...WR,...o}),WR={ra:-66,rt:-66,re:34,la:6,lt:60,le:92,hip:14};
+const start=d=>{ if(d&&d.v){S={...S,...d};S.v=Object.fromEntries(Object.keys(DEF).map(k=>[k,{...DEF[k],...(d.v[k]||{})}]))} boot() };
+window.claude?.hot?.snapshot?.(()=>S);
+
+function boot(){
+if(!window.THREE){$("say").textContent="The 3D library didn't load. Reload the page to try again.";return}
+const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,1,4000),ren=new T.WebGLRenderer({antialias:true,alpha:true}),thumb=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+ren.setPixelRatio(Math.min(2,devicePixelRatio));thumb.setSize(160,160,false);$("stage").prepend(ren.domElement);
+scene.add(new T.HemisphereLight(0xffffff,0x8fa6d8,.85));const sun=new T.DirectionalLight(0xffffff,.55);sun.position.set(60,120,-50);scene.add(sun);
+const mat=c=>new T.MeshLambertMaterial({color:c}),box=(w,h,d,c,x=0,y=0,z=0)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),typeof c=="number"?mat(c):c);m.position.set(x,y,z);return m};
+// player: same sizes and pivots as the game's, in model pixels
+const root=new T.Group(),bodyG=new T.Group();scene.add(root);root.add(bodyG);
+const part=(px,py)=>{const g=new T.Group();g.rotation.order="ZYX";g.position.set(px,py-12,0);g.home=g.position.clone();bodyG.add(g);return g};
+const P={head:part(0,24),torso:part(0,24),ra:part(5,22),la:part(-5,22),rl:part(1.9,12),ll:part(-1.9,12)};
+P.head.add(box(8,8,8,0xd9a77c,0,4,0),box(8.4,3,8.4,0x3b2a20,0,7,0),box(1.4,1.4,.4,0x1b2140,-1.8,3.6,-4.1),box(1.4,1.4,.4,0x1b2140,1.8,3.6,-4.1));
+P.torso.add(box(8,12,4,0xf4f6fb,0,-6,0),box(8.1,2,4.1,0x20283f,0,-11,0));
+const fore={};for(const[k,s]of[["ra",1],["la",-1]]){P[k].add(box(4,5,4,0xf4f6fb,s,-.5,0),box(4,1.2,4,0xd9a77c,s,-3.5,0));const e=fore[k]=new T.Group();e.position.set(0,-4,0);e.add(box(3.98,6,3.98,0xd9a77c,s,-3,0));P[k].add(e)}
+const shin={};for(const[k,c]of[["rl",0xd8303a],["ll",0x273352]]){P[k].add(box(4,6,4,c,0,-3,0));const s=shin[k]=new T.Group();s.position.y=-6;s.add(box(3.98,6,3.98,c,0,-3,0),box(4.1,1.8,4.1,0xffffff,0,-5.2,0));P[k].add(s)}
+const shadow=new T.Mesh(new T.CircleGeometry(9,28),new T.MeshBasicMaterial({color:0x061230,transparent:true,opacity:.35}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+// spring floor
+const floor=new T.Group();scene.add(floor);const fm=mat(0x174a9f),lm=mat(0x5b93ea);floor.add(box(640,4,640,fm,0,-2.2,0));for(let i=-20;i<=20;i++){floor.add(box(.5,.1,640,lm,i*16,-.1,0),box(640,.1,.5,lm,0,-.1,i*16))}
+const line=box(2.5,.12,640,0xffffff,0,.05,0);scene.add(line);const trace=new T.Group();scene.add(trace);const dot=mat(0xffd84a);
+// trampoline, 5x5 blocks, bed at the top
+const tr=new T.Group();scene.add(tr);{const cv=document.createElement("canvas");cv.width=cv.height=400;const c=cv.getContext("2d"),sq=(a,col)=>{c.fillStyle=col;c.fillRect(a,a,400-2*a,400-2*a)};sq(0,"#7ec8f5");sq(15,"#225cc4");sq(40,"#59616f");sq(48,"#eef0f4");c.strokeStyle="#d6262c";c.lineWidth=14;c.strokeRect(88,88,224,224);c.strokeRect(154,154,92,92);
+const tx=new T.CanvasTexture(cv),top=new T.MeshLambertMaterial({map:tx}),rim=mat(0x7ec8f5);const bed=new T.Mesh(new T.BoxGeometry(80,4,80),[rim,rim,top,rim,rim,rim]);bed.position.y=-2;tr.add(bed);for(const x of[-37,0,37])for(const z of[-37,0,37])if(x||z)tr.add(box(3,12,3,0x1c4696,x,-10,z))}
+const q=(x,y,z,a)=>new T.Quaternion().setFromAxisAngle(new T.Vector3(x,y,z),a);
+// limb angles use the game's signs: minus lifts forward
+function limb(g,x,y=0,z=0){g.rotation.set(-x*R,-y*R,z*R)}
+function pose(f){root.position.set(f.x*16,f.y*16,f.z*16);bodyG.position.set(0,12+(f.drop||0),0);
+ const lean=(f.tilt||0)*Math.abs(Math.sin(f.flip*R/2));
+ bodyG.quaternion.copy(q(0,1,0,f.face*R)).multiply(q(0,0,1,(lean+f.p.roll)*R)).multiply(q(1,0,0,f.flip*R)).multiply(q(0,1,0,f.twist*R));
+ const p=f.p,K=S.knee?1:0,A=p.arch*R;limb(P.ra,p.ra,p.rt,p.rs);limb(P.la,p.la,p.lt,-p.ls);fore.ra.rotation.x=p.re*R*K;fore.la.rotation.x=p.le*R*K;limb(P.rl,p.rl,p.ry,p.rz+p.rso);limb(P.ll,p.ll,p.ly,-p.rz-p.lso);limb(P.head,p.head);limb(P.torso,-p.arch,p.hip);shin.rl.rotation.x=-p.kr*R*K;shin.ll.rotation.x=-p.knee*R*K;
+ P.la.position.set(P.la.home.x+p.ox,P.la.home.y+p.lr+p.oy,p.oz);P.ra.position.set(P.ra.home.x+(p.two?p.ox:0),P.ra.home.y+(p.two?p.oy:0),p.two?p.oz:0); // shoulders reach up past the head
+ for(const g of[P.rl,P.ll])g.position.set(g.home.x,g.home.y+12*(1-Math.cos(A)),-12*Math.sin(A)); // legs follow the arched hips
+ shadow.position.set(f.x*16,.2,f.z*16);shadow.visible=!(f.tramp&&(Math.abs(f.x)>2.5||Math.abs(f.z)>2.5));shadow.scale.setScalar(Math.max(.3,1-f.y*.06))}
+const Z={rt:0,lt:0,re:0,le:0,roll:0,rso:0,lso:0,two:0,ox:0,oy:0,oz:0,lr:0,kr:0,ly:0,arch:0,rlz:0,ra:0,rs:0,la:0,ls:0,rl:0,ry:0,rz:0,ll:0,knee:0,head:0,hip:0},P0=o=>({...Z,...o}),arms=(a,s=0)=>({ra:a,la:a,rs:s,ls:s});
+const mix=(a,b,t)=>a+(b-a)*t,mixP=(a,b,t)=>Object.fromEntries(Object.keys(Z).map(k=>[k,mix(a[k],b[k],t)]));
+const at0={x:0,y:0,z:0,flip:0,twist:0,tilt:0,face:0,p:Z};at0;
+// one entry per game tick, eased the way the mod eases (halfway to the target each tick)
+// Setups: angles by tick, with whatever touches the floor pinned in place
+const pch=(K,t)=>{const n=K.length;if(t<=K[0][0])return K[0][1];if(t>=K[n-1][0])return K[n-1][1];let i=0;while(K[i+1][0]<t)i++;const d=j=>(K[j+1][1]-K[j][1])/(K[j+1][0]-K[j][0]),m=j=>j<=0||j>=n-1?0:d(j-1)*d(j)<=0?0:2*d(j-1)*d(j)/(d(j-1)+d(j)),h=K[i+1][0]-K[i][0],u=(t-K[i][0])/h,u2=u*u,u3=u2*u;return(2*u3-3*u2+1)*K[i][1]+(u3-2*u2+u)*h*m(i)+(3*u2-2*u3)*K[i+1][1]+(u3-u2)*h*m(i+1)};
+const SET={
+scoot:v=>({face:0,T:21,plant:[2,4.2,10.3,11.6],sky:[5.6,7,9.8,11.4],inward:.42,hop:3,go:3,line:1,
+ turn:[[0,0],[4,0],[5.2,34],[6.3,82],[7.4,124],[8.6,156],[9.8,174],[10.8,180]],chest:[[0,0],[3.6,4],[4.8,22],[6,70],[7.3,100],[8.6,128],[9.8,156],[10.8,176],[11.6,180]],
+ lean:[[0,0],[2.5,40],[4.1,64],[5.2,70+v.hips*.2],[6.3,76+v.hips*.3],[7.4,82+v.hips*.3],[8.6,84+v.hips*.25],[9.8,76+v.hips*.15],[10.8,56],[11.8,32],[13,19],[15,13],[18,7],[21,0]],
+ L:{la:[[0,-15],[3,-60],[12.4,-100],[13.4,-112],[15.5,-140],[18,-155],[21,-30]],ls:[[0,4],[4,6],[12.4,10],[15.5,10]],ra:[[0,-15],[2.5,-50],[4.4,10],[6,20],[11.4,-110],[12.4,-105],[13.4,-105],[15.5,-140],[18,-155],[21,-30]],rs:[[0,4],[4.4,25],[6,70],[11.4,35],[13,14],[15.5,10],[21,4]],
+ rl:[[0,0],[2.5,-78],[4.1,-v.lunge-58],[5.2,-104],[6.3,-62],[7.4,-22],[8.6,-6],[9.8,-14],[10.8,-24],[12,-28],[13.4,-34],[15.5,-36],[18,-28],[21,0]],kr:[[0,6],[2.5,50],[4.1,92],[5.2,92],[6.3,60],[7.4,20],[8.6,4],[10.8,4],[12,14],[13.4,30],[15.5,44],[18,38],[21,6]],rso:[[0,0],[4.4,2],[6,18],[7.4,v.up*.6],[8.6,v.up],[9.8,v.up*.5],[10.8,10],[12,3],[21,1]],
+ ll:[[0,0],[2.5,8],[4.2,-2],[5.2,-40],[6.2,-84],[7.2,-54],[8.4,-20],[9.8,-22],[10.8,-28],[12,-29],[13.4,-34],[15.5,-36],[18,-28],[21,0]],knee:[[0,6],[2.5,8],[4.2,3],[5.2,60],[6.2,104],[7.2,60],[8.4,12],[10.8,5],[12,14],[13.4,30],[15.5,44],[18,38],[21,6]],lso:[[0,0],[4.4,0],[5.6,14],[6.6,0],[8.6,-6],[9.8,2],[12,3],[21,1]],head:[[0,0],[4.4,-10],[8.4,10],[13,-10],[16.5,-14],[21,0]]},
+ pin:[[0,4.1,"rl"],[4.1,10.4,"la"],[12,21,"both"]],notes:[[0,"Step into the lunge"],[3,"Left hand down beside the front foot"],[4.8,"Chest opens left, right arm reaches up"],[6,"Back leg threads through under you"],[6.8,"Hips up already, circling around the hand"],[9,"Three quarters round, top leg following"],[10.4,"Off the hand: feet snap down, chest comes up"],[12,"Both feet land on the same line, turned 180"],[15,"Loaded on two feet: skill check, then take off"]]}),
+bhs:v=>({face:180,T:19,two:1,plant:[3.2,5.6,9.6,11.4],lean:[[3.2,55],[5.8,30],[7.8,2],[9.6,-22]],hops:[7,3,v.hop],
+ flip:[[0,8],[2.3,34],[4,57],[5.8,134],[7.8,184],[9.6,232],[11.4,285],[13.4,328],[16,350],[19,360]],twist:[[0,0],[1,0]],tilt:[[0,0],[1,0]],
+ L:{...Object.fromEntries(["ra","la"].map(k=>[k,[[0,-60],[1.6,-10],[3,-105],[4.2,-172],[11,-172],[13.4,-150],[16,-172],[19,-172]]])),rs:[[0,8],[4,3]],ls:[[0,8],[4,3]],
+ ...Object.fromEntries(["rl","ll"].map(k=>[k,[[0,-26],[2.3,-78],[4,-22],[5.8,20],[7.8,22],[9.3,0],[11,-36],[13.4,-42],[16,-8],[19,0]]])),...Object.fromEntries(["kr","knee"].map(k=>[k,[[0,22],[2.3,78],[4,16],[5.8,16],[7.8,18],[9.3,5],[11,2],[13.4,8],[16,14],[19,2]]])),arch:[[0,0],[2.8,0],[5.4,v.arch],[7.4,v.arch*.85],[9.6,0],[19,0]],head:[[0,5],[4,4],[5.8,10],[7.8,0],[10,0],[13.4,14],[19,0]]},
+ pin:[[0,4,"both"],[5.7,9.7,"hands"],[13.3,19,"both"]],go:17*v.dist/100,notes:[[0,"Round off lands"],[1,"Sit back, off balance"],[2.6,"Skill check hit: arms throw back early"],[4,"Jump backward, reaching for the floor"],[5.7,"Hands down first, head clear"],[8.6,"Block off the hands"],[9.7,"In the air again, legs snapping down"],[13.3,"Both feet punch, chest up"],[15.5,"Next skill check: take off"]]}),
+gswitch:v=>({face:180,T:18,loop:1,flip:[[0,-32],[3,-4],[5,14],[5.85,42],[6.6,72],[7.35,95],[8.05,117],[8.75,140],[9.55,166],[10.25,191],[11.05,220],[11.75,250],[12.45,281],[13.2,360-v.land],[15,322],[16.6,326],[18,328]],twist:[[0,0],[1,0]],tilt:[[0,0],[1,0]],
+ L:{...Object.fromEntries(["ra","la"].map(k=>[k,[[0,v.arms],[2.6,v.arms*.4],[5,-70],[6.6,-125],[8.75,-105],[10.25,-50],[11.75,10],[13,v.arms*.85],[14.5,v.arms],[18,v.arms]]])),rs:[[0,24],[5,30],[8.75,50],[13,26],[18,24]],ls:[[0,24],[5,30],[8.75,50],[13,26],[18,24]],
+ rl:[[0,v.eagle*.75],[2,v.eagle*.35],[3.6,-28],[5,-v.swing*.86],[5.85,-v.swing*.66],[6.6,-v.swing*.52],[7.35,-28],[8.05,-14],[8.75,-4],[9.55,10],[10.25,v.eagle*.55],[11.05,v.eagle*.75],[11.75,v.eagle*.9],[12.45,v.eagle],[15,v.eagle],[18,v.eagle*.75]],kr:[[0,72],[2,58],[3.6,34],[5,4],[9,4],[10.25,42],[11.05,72],[11.75,94],[14.5,94],[18,72]],
+ ll:[[0,-34],[3,-14],[5,12],[5.85,34],[6.6,46],[7.35,48],[8.05,38],[8.75,20],[9.55,4],[10.25,2],[11.05,-8],[11.75,-30],[12.45,-32],[13.2,-20],[15,-28],[16.6,-33],[18,-34]],knee:[[0,34],[3,38],[5,4],[6.6,26],[8.05,34],[9.55,8],[11.75,4],[13.4,12],[15,28],[18,34]],arch:[[0,6],[5,6],[7.35,22],[9.55,16],[11.75,4],[14,6],[18,6]],head:[[0,-8],[5,-14],[7.35,-30],[10.25,-20],[12.45,-6],[15,-10],[18,-8]]},
+ pin:[[0,5.3,"ll"],[13.2,18,"ll"]],hop:v.hop,go:15*v.travel/100,notes:[[0,"Eagle: right leg cocked behind, arms back"],[1.8,"Right leg swings through"],[4.6,"Jump off the left, right leg at hip height"],[6.3,"Low and quick, right leg leading"],[8.6,"The switch: left leg passes the right"],[9.8,"Upside down: right leg starts folding back"],[11.5,"Already in the eagle, left leg reaching down"],[13.2,"Left leg lands"],[15,"Next skill check: swing again"]]})};
+const vtx=new T.Vector3(),TIP={la:[["la",-1,-10]],ra:[["ra",1,-10]],hands:[["la",-1,-10],["ra",1,-10]],rl:[["rl",0,-6]],ll:[["ll",0,-6]],both:[["rl",0,-6],["ll",0,-6]]};
+const parts=[];root.traverse(m=>m.isMesh&&parts.push(m));
+function low(){let y=1e9;root.updateMatrixWorld(true);for(const m of parts){const a=m.geometry.attributes.position;for(let i=0;i<a.count;i++){y=Math.min(y,vtx.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld).y)}}return y}
+function tip(k){let x=0,z=0,n=0;for(const[l,a,b]of TIP[k]){(shin[l]||P[l]).localToWorld(vtx.set(a,b,0));x+=vtx.x;z+=vtx.z;n++}return[x/n,z/n]}
+function bake(v){const d=SET[S.tab](v),N=4,out=[],pin=t=>d.pin.find(p=>t>=p[0]&&t<=p[1]);let x=0,z=0,hold=null,key=null;
+ for(let i=0;i<=d.T*N;i++){const t=i/N,p={...Z};for(const k in d.L)p[k]=pch(d.L[k],t);if(d.turn){const h=pch(d.turn,t);out.push({x:0,y:0,z:0,flip:-pch(d.lean,t),twist:pch(d.chest,t)-h,tilt:0,face:h,chest:pch(d.chest,t),p,t})}else out.push({x:0,y:0,z:0,flip:pch(d.flip,t),twist:pch(d.twist,t),tilt:pch(d.tilt,t),face:d.face,p,t})}
+ // Keep the planted arm pointing straight down at the floor, whatever the body is doing
+ const reach=t=>d.two?5.5:pch([[4,4.6],[6.4,4.6],[7.8,1.5]],t),near=(v,p)=>v+360*Math.round((p-v)/360),aim2=(D,p)=>{let best,bd=1e9;for(const g of[1,-1]){const q=g*Math.sqrt(Math.max(1e-6,1-D.z*D.z)),a=near(-Math.atan2(-D.z,q)/R,p[0]),b=near(Math.atan2(D.x/q,-D.y/q)/R,p[1]),e=Math.abs(a-p[0])+Math.abs(b-p[1]);if(e<bd)bd=e,best=[a,b]}return best};let pl,pr;
+ if(d.plant)for(const f of out){const[a,b,c,e]=d.plant,t=f.t,w=t<b?Math.max(0,(t-a)/(b-a)):t>c?Math.max(0,1-(t-c)/(e-c)):1;if(!w)continue;pose(f);const L=d.lean&&!d.turn?pch(d.lean,t)*R:0,D=new T.Vector3((d.inward||0)*Math.cos((f.chest||0)*R),-Math.cos(L),-Math.sin(L)-(d.inward||0)*Math.sin((f.chest||0)*R)).normalize().applyQuaternion(bodyG.quaternion.clone().invert()),[ax,az]=pl=aim2(D,pl||[f.p.la,-f.p.ls]);
+  f.p.la=mix(f.p.la,ax,w);f.p.ls=mix(f.p.ls,-az,w);f.p.ox=D.x*reach(t)*w;f.p.oy=D.y*reach(t)*w;f.p.oz=D.z*reach(t)*w;if(d.two){f.p.ra=mix(f.p.ra,ax,w);f.p.rs=mix(f.p.rs,az,w);f.p.two=1}}
+ if(d.sky)for(const f of out){const[a,b,c,e]=d.sky,t=f.t,w=t<b?Math.max(0,(t-a)/(b-a)):t>c?Math.max(0,1-(t-c)/(e-c)):1;if(!w)continue;pose(f);const D=new T.Vector3(0,.96,.28).applyQuaternion(bodyG.quaternion.clone().invert()),[ax,az]=pr=aim2(D,pr||[f.p.ra,f.p.rs]);f.p.ra=mix(f.p.ra,ax,w);f.p.rs=mix(f.p.rs,az,w)}
+ for(const f of out){const c=pin(f.t);pose({...f,x,y:0,z});f.g=-low()/16;if(c){f.y=f.g;const e=tip(c[2]);if(key!=c){key=c;hold=e}else{x+=(hold[0]-e[0])/16;z+=(hold[1]-e[1])/16}}else{if(key){key=null}const g=d.pin.findIndex(p=>p[0]>f.t),dur=d.pin[g][0]-d.pin[g-1][1];z-=d.go/dur/N/16}f.x=x;f.z=z}
+ for(let i=0;i<out.length;i++)if(!pin(out[i].t)){let a=i;while(!pin(out[a].t))a--;let b=i;while(!pin(out[b].t))b++;for(let j=a+1;j<b;j++){const u=(j-a)/(b-a);out[j].y=Math.max(mix(out[a].y,out[b].y,u)+4*((d.hops?d.hops[out[j].t<d.hops[0]?1:2]:d.hop)/16)*u*(1-u),out[j].g+.03)}i=b}
+ if(d.line){const foot=f=>{pose(f);root.updateMatrixWorld(true);return tip("both")[0]/16},x0=foot(out[0]),dx=foot(out[out.length-1])-x0,a=d.pin[1][0]+1.5,b=d.pin[2][0];out.drift=dx;for(const f of out){const u=Math.max(0,Math.min(1,(f.t-a)/(b-a)));f.x-=dx*u*u*(3-2*u)}}
+ trace.clear();if(d.turn)for(let i=0;i<out.length;i+=1)if(out[i].t>=4&&out[i].t<=12){const m=box(1.3,.14,1.3,dot,out[i].x*16,.12,out[i].z*16);trace.add(m)}
+ if(!d.loop)for(let i=0;i<20;i++)out.push({...out[out.length-1]});
+ out.res=N;out.air=[0,d.T*N];out.notes=d.notes;return out}
+function build(){if(S.tab=="tramp"||S.tab=="kicks")return[{...at0},{...at0}];if(SETUP.includes(S.tab))return bake(S.v[S.tab]);const v=S.v[S.tab],cork=S.base=="cork",twists=S.base=="layout"||S.base=="still"?0:360,out=[];let y=0,sp=cork?.68:.8,n=0;{let h=0,s=sp;do{h+=s;s=(s-.08)*.98;n++}while(h>0)}
+ let p=P0({}),tw=0,still=S.base=="still",face=S.base=="full"?180:0;
+ for(let t=-4;t<=n+12;t++){let to;const g=t/n;
+  if(t<0){to=P0(arms(-110))}else if(t>n){to=P0({})}
+  else if(g<.15)to=P0(cork?{...arms(-160),rl:-110,ll:15}:arms(-170));
+  else if(g>=v.when/100&&g<(v.when+v.hold)/100){const k=(g-v.when/100)/(v.hold/100);
+   const sh=S.tab,o={dleg:()=>0,
+    xout:()=>P0({rs:v.arms,ls:v.arms,rz:v.legs}),
+    cobra:()=>P0({...arms(6,6),rl:v.back,ll:v.back,knee:v.knee,kr:v.knee,arch:v.arch,head:-38}),
+    shuriken:()=>{const b={rl:v.back-v.knee*.25,kr:v.knee};return P0(k<.3?{...arms(-50,20),ll:-v.lift*.65,ly:16,hip:10,...b}:{ra:-40,rs:35,la:10,ls:50,ll:-v.lift,ly:-v.pull*Math.min(1,(k-.3)/.4),hip:12,head:8,...b})}}[sh];
+   if(o&&sh!="dleg")to=o();else if(S.tab=="dleg")to=P0({...arms(-v.arms,v.spread),rl:-v.lift,ll:-v.lift,head:12});
+   else{const kn=S.knee?{knee:v.knee,ll:-v.back*-1-v.knee*.25}:{knee:0,ll:v.back+18};
+    to=P0(k<.28?{ra:-20,rs:55,la:-v.arms,ls:15,rl:-v.lift*.55,ry:40,hip:14,...kn}:{ra:25,rs:45,la:-v.arms,ls:25,rl:-v.lift,ry:-v.across,hip:-20,head:8,...kn})}}
+  else if(g>.85)to=P0({...arms(cork?-70:-80),rl:cork?-10:-25,ll:cork?50:-25});
+  else if(still)to=P0(arms(-20,15));
+  else to=P0(twists&&tw>0&&tw<360?{...WRAP(),rl:cork?-40:0,ll:cork?20:0}:cork?{...arms(-45),rl:-40,ll:20}:{...arms(-45),rl:twists?0:15,ll:twists?0:15});
+  if(t>0)p=mixP(p,to,.5);else if(t<0)p=mixP(P0({}),to,(t+4)/4);
+  if(t>3&&t<=n)tw=Math.min(twists,tw+55);
+  out.push({x:0,y:t>0&&t<=n?(y+=sp,Math.max(0,still?Math.min(y,1):y)):0,z:0,flip:still||t<=0?0:t>n?360:360*t/n,twist:tw,tilt:cork?35:0,face,p});if(t>0&&t<=n)sp=(sp-.08)*.98;}
+ out.air=[4,4+n];out.res=1;return out}
+const at=(F,t)=>{t=Math.max(0,Math.min(F.length-1.001,t));const i=Math.floor(t),a=F[i],b=F[i+1],k=t-i;return{x:mix(a.x,b.x,k),y:mix(a.y,b.y,k),z:mix(a.z,b.z,k),drop:mix(a.drop||0,b.drop||0,k),flip:mix(a.flip,b.flip,k),twist:mix(a.twist,b.twist,k),tilt:mix(a.tilt,b.tilt,k),face:mix(a.face,b.face,k),p:mixP(a.p,b.p,k),tramp:a.tramp,note:a.note,sub:a.sub}};
+
+// trampoline prototype
+const pow=H=>{let a=0,b=5;for(let i=0;i<30;i++){const m=(a+b)/2;let h=0,s=m;while(s>0){h+=s;s=(s-.08)*.98}h<H?a=m:b=m}return b};
+let Ka,Kb;let G;const newG=()=>({x:0,z:0,y:0,sp:pow(S.v.tramp.height),flip:0,om:0,p:P0(arms(-160)),st:"air",t:0,rel:0,was:0,vx:0,vz:0,note:"Hold to flip",sub:"Let go as your feet come under you",seed:0,drop:0,n:0});
+// Works out when the demo should press and let go, by running each choice ahead
+function plan(d,H){const err=(a,b)=>{let y=0,s=pow(H),f=0,om=0,t=0;do{t++;y+=s;s=(s-.08)*.98;const h=t>a&&t<=b;om+=((h?24:6)-om)*(h?.35:.22);f+=om}while(y>0);const e=f%360;return[Math.min(e,360-e),t,f]};
+ const N=err(2,0)[1];let best=[2,N],top=-1;
+ if(d=="good"){for(let a=2;a<10;a++)for(let b=N-2;b>N*.45;b--){const[e,,f]=err(a,b);if(f>300&&e<9)return[a,b]}return[2,N]}
+ for(let a=2;a<10;a++)for(const b of d=="late"?[N+9]:[9,10,11,12,13,14,15]){const e=err(a,b)[0];if(e>top)top=e,best=[a,b]}return best}
+let held=false,demo="early";
+function left(g){let h=g.y,s=g.sp,n=0;while(h>0&&n<300){h+=s;s=(s-.08)*.98;n++}return n}
+function stepG(g){const v=S.v.tramp;g={...g,t:g.t+1};const wob=(k,a)=>Math.sin(g.t*.7+k*2.1)*a;
+ if(g.st=="air"){g.y+=g.sp;g.sp=(g.sp-.08)*.98;const n=left(g),a=((g.flip%360)+360)%360,need=360-a;let h=held;
+  if(demo){g.plan??=plan(demo,v.height);h=g.t>g.plan[0]&&g.t<=g.plan[1]}
+  if(g.was&&!h)g.rel++;g.was=h;const max=h?24/(1+Math.max(0,g.rel)):6;g.om+=(max-g.om)*(h?.35:.22);g.flip+=g.om;
+  const end=(g.flip+g.om*n)%360,ok=Math.min(end,360-end)<=v.forgive,moved=g.flip>20;
+  g.p=mixP(g.p,h?P0({...arms(-55),rl:-105,ll:-105,knee:0,head:20}):!moved?P0(arms(-160)):ok?P0({...arms(-90,30),rl:-12,ll:-12}):P0({ra:-90+wob(1,60),la:-60+wob(2,65),rs:60+wob(3,30),ls:55+wob(4,30),rl:-20+wob(5,45),ll:10+wob(6,40),rz:12,knee:S.knee?35+wob(7,25):0,head:wob(8,30)}),.45);
+  g.note=h?"Tucked, still flipping":!moved?"Hold to flip":ok?"Opened up, feet coming under":"Lost the tuck";g.sub=Math.max(0,g.y).toFixed(0)+" blocks up";
+  if(g.y<=0){g.y=0;const e=((g.flip%360)+360)%360,off=Math.min(e,360-e);if(off<=v.forgive){const c=Math.round(g.flip/360);g.flip=0;g.om=0;g.rel=0;g.was=0;g.plan=null;g.sp=pow(v.height);g.t=0;g.n=c;g.note=c?"Clean":"Straight bounce";g.st="clean"}
+   else{const d=Math.random()*6.283,f=(.10+v.height*.011)*v.eject/100;g.vx=Math.cos(d)*f;g.vz=Math.sin(d)*f;g.sp=.42+v.height*.012;g.st="fling";g.t=0;g.base=0;g.off=Math.round(off)}}}
+ else if(g.st=="clean"){g.st="air";const n=g.n,h=g;g=stepG({...h});g.t=1;g.clean=n;}
+ else if(g.st=="fling"){g.x+=g.vx;g.z+=g.vz;g.y+=g.sp;g.sp=(g.sp-.08)*.98;g.flip+=11;g.p=mixP(g.p,P0({ra:-120+wob(1,70),la:-60+wob(2,70),rs:60,ls:60,rl:-40+wob(3,55),ll:20+wob(4,55),knee:S.knee?40:0,head:wob(5,30)}),.5);
+  g.note="Thrown off";g.sub=g.off+"° from your feet. Higher drops throw you further.";const on=Math.max(Math.abs(g.x),Math.abs(g.z))<2.6,fl=on?0:-1;if(g.sp<0&&g.y<=fl){g.y=fl;g.st="down";g.t=0;const a=((g.flip%360)+360)%360;g.tof=g.flip-a+(a<180?90:270)}}
+ else{g.flip+=(g.tof-g.flip)*.4;g.drop+=(-10-g.drop)*.4;g.p=mixP(g.p,P0({ra:-150,la:-165,rs:40,ls:30,rl:-5,ll:-25,rz:8,knee:S.knee?30:0}),.35);if(g.t>34)return newG()}
+ return g}
+const vG=g=>({x:g.x,y:g.y,z:g.z,drop:g.drop,flip:g.flip,twist:0,tilt:0,face:0,p:g.p,tramp:1,note:g.note,sub:g.sub});
+
+// Kicks. Run up, plant the right foot, swing the left leg back, then twist for as long as you hold.
+let kHeld=false,kClicks=[],kDemo="round";
+const KD={round:{n:"Right round",hold:6,c:[[4,"R"]]},hook:{n:"Left hook",hold:11,c:[[7,"L"]]},rh:{n:"Round, then hook",hold:14,c:[[2,"R"],[8,"L"]]},hr:{n:"Hook, then round",hold:14,c:[[2,"L"],[8,"R"]]},spin:{n:"No kick, just twist",hold:14,c:[]}};
+const newK=()=>({z:0,y:0,sp:0,rot:0,om:0,st:"run",t:0,a:0,kick:null,kt:0,q:[],done:[],p:P0({}),lean:0,side:0,left:0});
+function kickPose(k,t,v,kn){const S0={ra:-55,la:-55,rs:25,ls:25};
+ if(k=="R"){ // chamber, snap across, recoil
+  if(t<=2)return P0({...S0,rl:-78,ry:38,kr:105*kn,hip:10,ll:-28,knee:70*kn,la:-70,ra:15,rs:35});
+  if(t<=5)return P0({rl:-v.round,ry:-v.cross,kr:0,hip:-24,ll:-20,knee:62*kn,la:-75,ls:10,ra:42,rs:42,head:4});
+  return P0({...S0,rl:-70,ry:-20,kr:95*kn,hip:-8,ll:-22,knee:40*kn})}
+ if(t<=2)return P0({...S0,ll:-v.hook*.85,ly:30,knee:10*kn,hip:12,rl:-24,kr:66*kn,ra:-70,la:-80}); // heel starts across
+ if(t<=5)return P0({ll:-v.hook,ly:30-(30+v.behind)*(t-2)/3,knee:0,hip:-14,rl:-20,kr:58*kn,la:30,ls:58,ra:-60,rs:20,head:4});
+ return P0({...S0,ll:-55,ly:-v.behind,knee:85*kn,rl:-18,kr:36*kn,la:20,ls:40})}
+function stepK(g){const v=S.v.kicks,kn=S.knee?1:0;g={...g,t:g.t+1,q:[...g.q],done:[...g.done]};let to,lean=0,side=0;
+ if(g.st=="run"){g.z-=.26;const w=Math.sin(g.t*1.15-2.5);to=P0({rl:-48*w,ll:48*w,kr:kn*(w<0?62:18),knee:kn*(w>0?62:18),ra:45*w,la:-45*w});lean=-10;
+  if(kDemo?g.t>=9:kHeld&&g.t>2&&w>.6||g.t>60){if(!kDemo&&!kHeld)return newK();g.st="plant";g.t=0}}
+ else if(g.st=="plant"){g.z-=.14;g.om+=(34-g.om)*.5;g.rot+=g.om;lean=-4; // left leg goes back and around
+  to=g.t<=2?P0({rl:-14,kr:34*kn,ll:46,ly:-34,knee:24*kn,ra:-35,rs:30,la:40,ls:60,hip:-12}):P0({...WRAP(),rl:8,kr:4*kn,ll:-46,ly:-20,knee:78*kn});
+  if(g.t>=4){g.st="air";g.t=0;g.sp=pow(3.6*v.air/100);g.left=0}}
+ else if(g.st=="air"){g.y+=g.sp;g.sp=(g.sp-.08)*.98;g.z-=.09;const d=kDemo&&KD[kDemo],hold=d?g.t<=d.hold:kHeld;
+  g.om+=((hold?v.speed:8)-g.om)*(hold?.45:.3);g.rot+=g.om;let h=g.y,s=g.sp,n=0;while(h>0&&n<99){h+=s;s=(s-.08)*.98;n++}
+  if(d)for(const[t,k]of d.c)if(g.t==t)g.q.push(k);while(kClicks.length)g.q.push(kClicks.shift());g.q=g.q.slice(0,3);
+  if(g.kick){g.kt++;if(g.kt>7||g.kt>5&&g.q.length)g.kick=null}
+  if(!g.kick&&g.q.length&&n>4){g.kick=g.q.shift();g.kt=1;g.done.push([g.kick,g.rot])}
+  if(g.kick){to=kickPose(g.kick,g.kt,v,kn);lean=g.kick=="R"?v.lean:v.lean*.5;side=g.kick=="R"?v.lean*.6:-v.lean}
+  else to=n<4?P0({...arms(-40,28),rl:-24,kr:18*kn,ll:-14,knee:12*kn}):hold?P0({...WRAP(),rl:-10,kr:28*kn,ll:-34,knee:60*kn}):P0({...arms(-40,40),rl:-10,kr:20*kn,ll:-20,knee:35*kn});
+  if(g.y<=0){g.y=0;g.st="land";g.t=0}}
+ else{g.om*=.45;g.rot+=g.om;to=g.t<6?P0({...arms(-35,30),rl:-34,kr:46*kn,ll:-34,knee:46*kn}):P0(arms(-6,6));if(g.t>20)return newK()}
+ g.p=mixP(g.p,to,g.kick?.62:.5);g.lean+=(lean-g.lean)*.4;g.side+=(side-g.side)*.4;return g}
+function kName(d){if(!d.length)return"Twist";return d.map(([k])=>k=="R"?"round":"hook").join(" + ").replace(/^./,c=>c.toUpperCase())}
+function vK(g){const half=Math.round(g.rot/180)*180,x=g.st=="run"?["Run up","Hold R as you reach your spot"]:g.st=="plant"?["Takeoff","Right foot plants, left leg swings back"]:g.st=="air"?[g.kick?(g.kick=="R"?"Right round kick":"Left hook kick"):"Twisting",g.kick?(g.kick=="R"?g.kt<=2?"Knee up first":g.kt<=5?"Top of the foot, toward the left shoulder":"Snapping back":g.kt<=2?"Leg out straight, heel first":g.kt<=5?"Sweeping out and behind":"Hooking the heel in"):Math.round(g.rot)+"° so far"]:[kName(g.done),"Landed after about "+half+"°"];
+ return{x:0,y:g.y,z:g.z,flip:g.lean,twist:0,tilt:0,face:g.rot,p:{...g.p,roll:g.side},note:x[0],sub:x[1],g}}
+let F=build(),pos=0,yaw=2.55,pitch=.16,last=0,acc=0,Ga,Gb,look=new T.Vector3(),frames=[];
+Ga=Gb=newG();Ka=Kb=newK();
+function aim(c,f,far){const t=f.tramp;const tx=f.x*16,ty=f.y*16+(t?6:14),tz=f.z*16;return[new T.Vector3(tx,ty,tz),far||(t?150:105)]}
+function draw(){const tramp=S.tab=="tramp",kicks=S.tab=="kicks",f=kicks?(()=>{const a=vK(Ka),b=vK(Kb);if(Kb.st=="run"&&Ka.st=="land")a.z=b.z,a.face=b.face;const m=at([a,b,b],Math.min(1,acc));if(Kb.st!="air"||Kb.t<2||Kb.y<.25){pose({...m,y:0});const l=-low()/16;m.y=Kb.st=="air"?Math.max(l,m.y+l*Math.max(0,1-Kb.y*3)):l}m.note=b.note;m.sub=b.sub;return m})():tramp?(()=>{const a=vG(Ga),b=vG(Gb);if(Gb.t<=1&&Math.abs(b.flip-a.flip)>90)b.flip=a.flip+((b.flip-a.flip)%360);return at([a,b,b],Math.min(1,acc))})():at(F,pos);
+ pose(f);tr.visible=tramp;line.visible=trace.visible=S.tab=="scoot";floor.position.y=tramp?-16:0;const w=$("stage").clientWidth,h=$("stage").clientHeight;
+ const[t,d0]=aim(cam,f),d=d0*(SETUP.includes(S.tab)?.82:kicks?.95:1)*Math.max(1,1.15/(w/h));if(tramp)look.lerp(t,.25);else if(kicks){const L=new T.Vector3(0,14+f.y*9,f.z*16);Math.abs(look.z-L.z)>60?look.copy(L):look.lerp(L,.3)}else if(SETUP.includes(S.tab))look.set(0,15,f.z*16);else look.set(0,Math.max(18,t.y*.75),0);
+ cam.position.set(look.x+Math.sin(yaw)*Math.cos(pitch)*d,look.y+Math.sin(pitch)*d,look.z+Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(look);
+ if(cam.position.y<(tramp?-12:4))cam.position.y=tramp?-12:4,cam.lookAt(look);
+ sun.position.x=cam.position.x<look.x-5?-60:60;ren.render(scene,cam);
+ let a,b;if(tramp||kicks){a=f.note;b=f.sub}else if(F.notes){a=NAME[S.tab];b=F.notes.filter(n=>n[0]<=pos/F.res+.01).pop()[1]}else{const g=(pos-F.air[0])/(F.air[1]-F.air[0]),v=S.v[S.tab],k=(g-v.when/100)/(v.hold/100);a=NAME[S.tab];b=g<0?"Ready":g>1?"Landed":k<0?"Before the shape":k>1?"Closing for the landing":({dleg:"Legs piked out in front",xout:"Everything out wide",cobra:"Arched back, legs together",shuriken:k<.3?"Loading the left leg":"Left leg out, pulling to the side",swipe:k<.28?"Loading the kick":"Right leg crossing"})[S.tab]}
+ if(say.a!=a||say.b!=b){say.a=a;say.b=b;$("say").innerHTML="";$("say").append(a);const s=document.createElement("small");s.textContent=b;$("say").append(s)}}
+const say={};
+function size(){const w=$("stage").clientWidth,h=$("stage").clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();draw()}
+const c2=new T.PerspectiveCamera(34,1,1,2000);
+function strip(){if(S.tab=="tramp"||S.tab=="kicks")return;tr.visible=false;floor.visible=false;shadow.visible=false;const[a,b]=F.air;all("#strip canvas").forEach((c,i)=>{const t=a+(b-a)*(F.notes?.02+i*.135:.1+i*.114);frames[i]=t;pose(at(F,t));shadow.visible=false;const y=F.notes?14:root.position.y+12,cx=root.position.x,cz=root.position.z;c2.position.set(cx+Math.sin(yaw)*78,y+14,cz+Math.cos(yaw)*78);c2.lookAt(cx,y,cz);thumb.render(scene,c2);const x=c.getContext("2d");x.clearRect(0,0,160,160);x.drawImage(thumb.domElement,0,0,160,160)});floor.visible=true;draw()}
+let sT;const later=()=>{clearTimeout(sT);sT=setTimeout(strip,80)};
+function ui(){const kicks=S.tab=="kicks",tramp=S.tab=="tramp"||kicks;all("[data-kd]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.kd==kDemo));$("kickTry").hidden=!kicks;all("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab==S.tab));all("[data-b]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.b==S.base));all("[data-k]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.k==S.knee));all("[data-s]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.s==S.speed));all("[data-demo]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.demo==demo));
+ $("play").textContent=S.play?"Pause":"Play";$("tryit").hidden=S.tab!="tramp";$("strip").hidden=$("scrub").hidden=tramp;$("baseOpt").hidden=tramp||SETUP.includes(S.tab);$("kneeOpt").hidden=!KNEES.includes(S.tab);power();$("adjTitle").textContent=tramp?"Try it":"Adjust it";
+ {const l=SRC[S.tab]||[];$("src").innerHTML=l.length?"Movement checked against "+l.map(x=>`<a href="${x[1]}">${x[0]}</a>`).join(" and ")+".":""}
+ $("checks").replaceChildren(...CHECK[S.tab].map(t=>Object.assign(document.createElement("li"),{textContent:t})))}
+function power(){$("power").hidden=S.tab!="bhs";if(S.tab!="bhs")return;const v=S.v.bhs,H=p=>{let h=0;while(p>0){h+=p;p=(p-.08)*.98}return h},air=p=>{let h=0,n=0;do{h+=p;p=(p-.08)*.98;n++}while(h>0);return n/20},b=H(.8),r=[["Round off only",1],["Okay handspring",1+v.good/100],["Perfect handspring",1+v.perfect/100]],m=b*1.5;
+ $("bars").innerHTML=r.map(([n,k],i)=>`<div class="${i==2?"up":""}"><span>${n}</span><i style="width:${b*k/m*100}%">${(b*k).toFixed(1)} blocks, ${air(pow(b*k)).toFixed(2)} s</i></div>`).join("")}
+function sliders(){$("sliders").innerHTML=SL[S.tab].filter(x=>S.knee||!KNEES.includes(S.tab)||x[0]!="knee").map(([k,n,a,b,u])=>`<label for="s-${k}">${n} <b id="o-${k}">${S.v[S.tab][k]}${u}</b><input type="range" id="s-${k}" data-k2="${k}" min="${a}" max="${b}" value="${S.v[S.tab][k]}"></label>`).join("")}
+function redo(){F=build();ui();later();draw()}
+function tab(t){S.tab=t;pos=0;if(SETUP.includes(t))yaw=t=='scoot'?-Math.PI/2:Math.PI/2,pitch=.12;else if(Math.abs(yaw)==Math.PI/2)yaw=2.55;say.a=null;sliders();Ga=Gb=newG();Ka=Kb=newK();kDemo=kDemo||"round";acc=0;if(t=="kicks")yaw=2.2,pitch=.14;look.set(0,Ga.y*16,0);redo()}
+$("strip").innerHTML=Array.from({length:8},(_,i)=>`<button data-f="${i}" aria-label="Jump to frame ${i+1}"><canvas width="160" height="160"></canvas></button>`).join("");
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.tab)tab(d.tab);else if(d.b){S.base=d.b;redo()}else if(d.k){S.knee=+d.k;sliders();redo()}else if(d.s){S.speed=+d.s;ui()}else if(d.v){if(d.v==3)pitch=1.4;else yaw=[S.tab=='scoot'?-Math.PI/2:Math.PI/2,(S.tab=="bhs"||S.tab=="gswitch"||S.base=="full"&&!SETUP.includes(S.tab)&&S.tab!="tramp")?0:Math.PI,(S.tab=="bhs"||S.tab=="gswitch"||S.base=="full"&&!SETUP.includes(S.tab)&&S.tab!="tramp")?Math.PI:0][d.v],pitch=.12;later();draw()}
+ else if(d.f){pos=frames[d.f];S.play=false;$("scrub").value=pos/(F.length-1)*1000;ui();draw()}
+ else if(d.kd){kDemo=d.kd;S.play=true;Ka=Kb=newK();acc=0;ui()}else if(d.kick)kickNow(d.kick);
+ else if(d.demo){demo=d.demo;S.play=true;Ga=Gb=newG();acc=0;ui()}
+ else if(b.id=="play"){S.play=!S.play;ui()}else if(b.id=="reset"){S.v[S.tab]={...DEF[S.tab]};sliders();redo()}
+ else if(b.id=="copy"){const u=Object.fromEntries(SL[S.tab].map(x=>[x[0],x]));const txt=`${NAME[S.tab]} settings: `+SL[S.tab].map(x=>`${x[1].toLowerCase()} ${S.v[S.tab][x[0]]}${x[4]}`).join(", ")+(KNEES.includes(S.tab)?`, ${S.knee?"real knee bend":"rigid leg"}`:"");navigator.clipboard.writeText(txt).then(()=>$("copied").textContent="Copied. Paste it in the chat.",()=>$("copied").textContent=txt)}});
+$("sliders").addEventListener("input",e=>{const k=e.target.dataset.k2;S.v[S.tab][k]=+e.target.value;if(S.tab=="bhs")power();$("o-"+k).textContent=e.target.value+SL[S.tab].find(x=>x[0]==k)[4];if(S.tab!="tramp"&&S.tab!="kicks")redo()});
+$("scrub").addEventListener("input",e=>{S.play=false;pos=e.target.value/1000*(F.length-1);ui();draw()});
+$("kdemos").innerHTML=Object.entries(KD).map(([k,d])=>`<button data-kd="${k}">${d.n}</button>`).join("");
+const own=()=>{if(kDemo){kDemo=null;Ka=Kb=newK();acc=0}if(!S.play)S.play=true;ui()};
+function kickNow(k){if(kDemo)own();if(Kb.st=="air"||Kb.st=="plant")kClicks.push(k)}
+const twistR=on=>{if(S.tab!="kicks")return;if(on&&kDemo)own();if(on){S.play=true;kClicks=[];if(Kb.st=="land")Ka=Kb=newK()}kHeld=on;$("spin").classList.toggle("on",on)};
+$("spin").addEventListener("pointerdown",e=>{e.preventDefault();twistR(true)});for(const x of["pointerup","pointercancel","blur"])addEventListener(x,()=>kHeld&&!kKey&&twistR(false));
+$("spin").addEventListener("contextmenu",e=>e.preventDefault());let kKey=false;
+addEventListener("keydown",e=>{if(S.tab=="kicks"&&e.key.toLowerCase()=="r"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(!e.repeat){kKey=true;twistR(true)}}});addEventListener("keyup",e=>{if(e.key.toLowerCase()=="r"&&kKey){kKey=false;twistR(false)}});
+$("stage").addEventListener("contextmenu",e=>{if(S.tab=="kicks")e.preventDefault()});let downAt;
+$("stage").addEventListener("pointerdown",e=>{downAt=[e.clientX,e.clientY,e.button]});$("stage").addEventListener("pointerup",e=>{if(S.tab=="kicks"&&downAt&&!e.target.closest("button")&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])<5&&e.pointerType=="mouse")kickNow(downAt[2]==2?"R":"L")});
+const press=on=>{if(S.tab!="tramp")return;if(on&&demo){demo=null;Ga=Gb=newG();acc=0;ui()}if(on)S.play||(S.play=true,ui());held=on;$("hold").classList.toggle("on",on)};
+$("hold").addEventListener("pointerdown",e=>{e.preventDefault();press(true)});for(const x of["pointerup","pointercancel","blur"])addEventListener(x,()=>held&&press(false));
+$("hold").addEventListener("contextmenu",e=>e.preventDefault());
+const isKey=e=>e.key.toLowerCase()=="b"||(e.key==" "&&document.activeElement==$("hold"));
+addEventListener("keydown",e=>{if(isKey(e)&&S.tab=="tramp"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(!e.repeat)press(true)}});addEventListener("keyup",e=>{if(isKey(e))press(false)});
+let drag;$("stage").addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;drag=[e.clientX,e.clientY];$("stage").setPointerCapture(e.pointerId)});
+$("stage").addEventListener("pointermove",e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.01;pitch=Math.max(-.1,Math.min(1.4,pitch+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];draw()});
+for(const x of["pointerup","pointercancel"])$("stage").addEventListener(x,()=>{if(drag){drag=null;later()}});
+const ro=new ResizeObserver(size);ro.observe($("stage"));
+function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;if(S.play){const k=dt*20*S.speed;if(S.tab=="kicks"){acc+=k;while(acc>=1){acc--;Ka=Kb;Kb=stepK(Kb)}}else if(S.tab=="tramp"){acc+=k;while(acc>=1){acc--;Ga=Gb;Gb=stepG(Gb)}}else{pos=(pos+k*F.res)%(F.length-1);$("scrub").value=pos/(F.length-1)*1000}draw()}requestAnimationFrame(loop)}
+tab(S.tab);if(!S.play&&S.tab!="tramp"&&S.tab!="kicks"){pos=F.air[0]+(F.air[1]-F.air[0])*.62;$("scrub").value=pos/(F.length-1)*1000;draw()}
+window.__pose=(o,y,pt,base)=>{S.play=false;S.tab="dleg";const f={...at0,y:1,p:P0(o),...(base||{})};tr.visible=false;floor.visible=line.visible=shadow.visible=false;pose(f);if(f.q){bodyG.quaternion.set(...f.q);bodyG.position.y=12+f.lift}cam.position.set(Math.sin(y)*70,30+pt*70,-Math.cos(y)*70);cam.lookAt(0,30,0);ren.setClearColor(0x86a8ea,1);ren.render(scene,cam);return ren.domElement.toDataURL()};window.__k={run:(d,n,f)=>{S.play=false;tab("kicks");kDemo=d;Ka=Kb=newK();for(let i=0;i<n;i++){Ka=Kb;Kb=stepK(Kb)}acc=f||0;look.set(0,14+Kb.y*9,Kb.z*16);draw();look.set(0,14+Kb.y*9,Kb.z*16);draw();return[Kb.st,Kb.t,+Kb.y.toFixed(2),Math.round(Kb.rot),Kb.kick,Kb.kt]},yaw:y=>{yaw=y}};window.__t={low:t=>{const f=at(F,t*F.res);pose(f);root.updateMatrixWorld(true);const o={};for(const k in P){let y=1e9;P[k].traverse(m=>{if(m.isMesh){const a=m.geometry.attributes.position;for(let i=0;i<a.count;i++)y=Math.min(y,vtx.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld).y)}});o[k]=+y.toFixed(1)}o.z=+(f.z*16).toFixed(1);o.feetX=+tip("both")[0].toFixed(1);o.drift=F.drift;o.x=+(f.x*16).toFixed(1);o.hip=+(f.y*16+12).toFixed(1);return o},get g(){return Gb},step:n=>{for(let i=0;i<n;i++)Gb=stepG(Gb);return Gb},demo:d=>{demo=d;Gb=newG()},set:(t,p)=>{S.play=false;tab(t);pos=F.air[0]+(F.air[1]-F.air[0])*p;draw()},S};
+requestAnimationFrame(loop)}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script></body></html>

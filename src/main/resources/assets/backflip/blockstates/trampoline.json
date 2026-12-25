@@ -1,0 +1,79 @@
+{
+  "variants": {
+    "x=0,z=0": {
+      "model": "backflip:block/trampoline_0_0"
+    },
+    "x=0,z=1": {
+      "model": "backflip:block/trampoline_0_1"
+    },
+    "x=0,z=2": {
+      "model": "backflip:block/trampoline_0_2"
+    },
+    "x=0,z=3": {
+      "model": "backflip:block/trampoline_0_3"
+    },
+    "x=0,z=4": {
+      "model": "backflip:block/trampoline_0_4"
+    },
+    "x=1,z=0": {
+      "model": "backflip:block/trampoline_1_0"
+    },
+    "x=1,z=1": {
+      "model": "backflip:block/trampoline_1_1"
+    },
+    "x=1,z=2": {
+      "model": "backflip:block/trampoline_1_2"
+    },
+    "x=1,z=3": {
+      "model": "backflip:block/trampoline_1_3"
+    },
+    "x=1,z=4": {
+      "model": "backflip:block/trampoline_1_4"
+    },
+    "x=2,z=0": {
+      "model": "backflip:block/trampoline_2_0"
+    },
+    "x=2,z=1": {
+      "model": "backflip:block/trampoline_2_1"
+    },
+    "x=2,z=2": {
+      "model": "backflip:block/trampoline_2_2"
+    },
+    "x=2,z=3": {
+      "model": "backflip:block/trampoline_2_3"
+    },
+    "x=2,z=4": {
+      "model": "backflip:block/trampoline_2_4"
+    },
+    "x=3,z=0": {
+      "model": "backflip:block/trampoline_3_0"
+    },
+    "x=3,z=1": {
+      "model": "backflip:block/trampoline_3_1"
+    },
+    "x=3,z=2": {
+      "model": "backflip:block/trampoline_3_2"
+    },
+    "x=3,z=3": {
+      "model": "backflip:block/trampoline_3_3"
+    },
+    "x=3,z=4": {
+      "model": "backflip:block/trampoline_3_4"
+    },
+    "x=4,z=0": {
+      "model": "backflip:block/trampoline_4_0"
+    },
+    "x=4,z=1": {
+      "model": "backflip:block/trampoline_4_1"
+    },
+    "x=4,z=2": {
+      "model": "backflip:block/trampoline_4_2"
+    },
+    "x=4,z=3": {
+      "model": "backflip:block/trampoline_4_3"
+    },
+    "x=4,z=4": {
+      "model": "backflip:block/trampoline_4_4"
+    }
+  }
+}

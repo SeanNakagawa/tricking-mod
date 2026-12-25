@@ -1,0 +1,67 @@
+{
+  "count": {
+    "sounds": [
+      "backflip:count"
+    ]
+  },
+  "crash": {
+    "sounds": [
+      "backflip:crash"
+    ]
+  },
+  "elite": {
+    "sounds": [
+      "backflip:elite"
+    ]
+  },
+  "open": {
+    "sounds": [
+      "backflip:open"
+    ]
+  },
+  "rank_epic": {
+    "sounds": [
+      "backflip:rank_epic"
+    ]
+  },
+  "rank_legendary": {
+    "sounds": [
+      "backflip:rank_legendary"
+    ]
+  },
+  "rank_mid": {
+    "sounds": [
+      "backflip:rank_mid"
+    ]
+  },
+  "rank_mythic": {
+    "sounds": [
+      "backflip:rank_mythic"
+    ]
+  },
+  "rank_shosei": {
+    "sounds": [
+      "backflip:rank_shosei"
+    ]
+  },
+  "rank_x": {
+    "sounds": [
+      "backflip:rank_x"
+    ]
+  },
+  "trick": {
+    "sounds": [
+      "backflip:trick"
+    ]
+  },
+  "whack_pad": {
+    "sounds": [
+      "backflip:whack_pad"
+    ]
+  },
+  "whack_slam": {
+    "sounds": [
+      "backflip:whack_slam"
+    ]
+  }
+}

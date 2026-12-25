@@ -1,0 +1,6 @@
+{
+  "parent": "backflip:block/spring_floor_base",
+  "textures": {
+    "wool": "minecraft:block/lime_wool"
+  }
+}

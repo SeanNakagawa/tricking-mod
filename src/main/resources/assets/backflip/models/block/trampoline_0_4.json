@@ -1,0 +1,166 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "backflip:block/trampoline_pad",
+    "top": "backflip:block/trampoline_0_4",
+    "rim": "backflip:block/trampoline_rim",
+    "pad": "backflip:block/trampoline_pad",
+    "frame": "backflip:block/trampoline_frame",
+    "under": "backflip:block/trampoline_under"
+  },
+  "elements": [
+    {
+      "from": [
+        8,
+        14.5,
+        0
+      ],
+      "to": [
+        16,
+        15.5,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#under"
+        },
+        "south": {
+          "texture": "#under"
+        },
+        "east": {
+          "texture": "#under"
+        },
+        "west": {
+          "texture": "#under"
+        },
+        "up": {
+          "texture": "#top",
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#under"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "to": [
+        8,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rim"
+        },
+        "south": {
+          "texture": "#rim"
+        },
+        "east": {
+          "texture": "#rim"
+        },
+        "west": {
+          "texture": "#rim"
+        },
+        "up": {
+          "texture": "#top",
+          "uv": [
+            0,
+            0,
+            8,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#pad"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        12,
+        8
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rim"
+        },
+        "south": {
+          "texture": "#rim"
+        },
+        "east": {
+          "texture": "#rim"
+        },
+        "west": {
+          "texture": "#rim"
+        },
+        "up": {
+          "texture": "#top",
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#pad"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        0,
+        11
+      ],
+      "to": [
+        5,
+        12,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame",
+          "uv": [
+            2,
+            11,
+            5,
+            14
+          ]
+        },
+        "down": {
+          "texture": "#frame"
+        }
+      }
+    }
+  ]
+}

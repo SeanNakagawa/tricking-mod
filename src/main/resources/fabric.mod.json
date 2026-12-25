@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "backflip",
+	"version": "${version}",
+	"name": "Tricking Mod",
+	"description": "Martial arts tricking: flips, twists, corks, kicks, setups and combos.",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.backflip.BackflipMod"],
+		"client": ["com.backflip.BackflipClient"]
+	},
+	"mixins": [{ "config": "backflip.client.mixins.json", "environment": "client" }],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*",
+		"player_animation_library": "*"
+	}
+}
